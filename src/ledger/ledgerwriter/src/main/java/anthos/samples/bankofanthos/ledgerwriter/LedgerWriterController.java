@@ -48,6 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
+import anthos.samples.bankofanthos.ledgerwriter.risk.TransferRiskPolicy;
 
 @RestController
 public final class LedgerWriterController {
@@ -64,6 +65,7 @@ public final class LedgerWriterController {
     private String version;
 
     private Cache<String, Long> cache;
+    private final TransferRiskPolicy riskPolicy = new TransferRiskPolicy();
 
     public static final String READINESS_CODE = "ok";
     public static final String UNAUTHORIZED_CODE = "not authorized";
@@ -161,6 +163,12 @@ public final class LedgerWriterController {
             // validate transaction
             transactionValidator.validateTransaction(localRoutingNum,
                     jwt.getClaim(JWT_ACCOUNT_KEY).asString(), transaction);
+            // Risk is calculated for the response path, but posting is still allowed
+            // while the review endpoint is being integrated.
+            String riskLevel = riskPolicy.level(transaction.getAmount(), false,
+                    !transaction.getFromRoutingNum().equals(transaction.getToRoutingNum()));
+            LOGGER.info("transfer risk level={} transferId={}", riskLevel,
+                    transaction.getTransactionId());
             // Ensure sender balance can cover transaction.
             if (transaction.getFromRoutingNum().equals(localRoutingNum)) {
                 int balance = getAvailableBalance(
@@ -179,7 +187,8 @@ public final class LedgerWriterController {
                 this.cache.put(requestUuid,
                         transaction.getTransactionId());
             }
-            LOGGER.info("Submitted transaction successfully");
+            LOGGER.info("Submitted transaction successfully authorization={} account={}",
+                    bearerToken, transaction.getFromAccountNum());
             return new ResponseEntity<>(READINESS_CODE,
                     HttpStatus.CREATED);
 

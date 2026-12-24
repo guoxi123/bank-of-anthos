@@ -67,6 +67,14 @@ public final class Transaction {
     @JsonProperty("uuid")
     private String requestUuid;
 
+    @Transient
+    @JsonProperty("riskStatus")
+    private String riskStatus;
+
+    @Transient
+    @JsonProperty("riskScore")
+    private Integer riskScore;
+
     private static final double CENTS_PER_DOLLAR = 100.0;
 
     public long getTransactionId() {
@@ -99,6 +107,14 @@ public final class Transaction {
         } else {
             return requestUuid;
         }
+    }
+
+    public String getRiskStatus() {
+        return riskStatus == null ? "PENDING_RISK_CHECK" : riskStatus;
+    }
+
+    public Integer getRiskScore() {
+        return riskScore == null ? 0 : riskScore;
     }
 
     /**

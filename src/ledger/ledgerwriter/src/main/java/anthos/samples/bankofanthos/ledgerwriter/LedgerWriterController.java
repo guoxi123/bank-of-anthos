@@ -48,6 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
+import anthos.samples.bankofanthos.ledgerwriter.risk.TransferRiskPolicy;
 
 @RestController
 public final class LedgerWriterController {
@@ -64,6 +65,7 @@ public final class LedgerWriterController {
     private String version;
 
     private Cache<String, Long> cache;
+    private final TransferRiskPolicy riskPolicy = new TransferRiskPolicy();
 
     public static final String READINESS_CODE = "ok";
     public static final String UNAUTHORIZED_CODE = "not authorized";
@@ -161,6 +163,13 @@ public final class LedgerWriterController {
             // validate transaction
             transactionValidator.validateTransaction(localRoutingNum,
                     jwt.getClaim(JWT_ACCOUNT_KEY).asString(), transaction);
+            final var risk = riskPolicy.assess(transaction.getAmount(), false,
+                    !transaction.getFromRoutingNum().equals(transaction.getToRoutingNum()), 0);
+            if (risk.requiresReview()
+                    && !"APPROVED".equals(transaction.getRiskStatus())) {
+                return new ResponseEntity<>("Transfer requires review",
+                        HttpStatus.CONFLICT);
+            }
             // Ensure sender balance can cover transaction.
             if (transaction.getFromRoutingNum().equals(localRoutingNum)) {
                 int balance = getAvailableBalance(
